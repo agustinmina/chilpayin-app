@@ -29,10 +29,12 @@ const db = firebase.firestore();
 // 4. Precios y equivalencias ACTUALIZADOS
 const PRECIOS = { 
   asado: 150,
-  sabor: 150, // Chiltepín, Enchipotlado, Encebollado, Crujiente (AHORA EN $150)
+  sabor: 155, // Chiltepín, Enchipotlado, Encebollado, Crujiente AHORA EN $155
   mitad: 80,  // Mitades en $80
   paquete15Asado: 250,      
+  paquete15Sabor: 255, // RESTAURADO: Paq. Sabor + 1/2 Asado
   paquete2Asados: 320,      
+  paquete2Sabores: 325, // RESTAURADO: Paq. 1 Asado + 1 Sabor
   paqueteFamiliar: 295, 
   tortillaMedio: 12,
   tortillaKilo: 24,
@@ -44,7 +46,7 @@ const PRECIOS = {
 const EQUIVALENCIA_POLLOS = { 
   entero: 1, chiltepin: 1, enchipotlado: 1, encebollado: 1, crujienteEntero: 1,
   mitad: 0.5, crujienteMitad: 0.5,
-  paquete15: 1.5, paquete2: 2,
+  paquete15: 1.5, paqSaborMedio: 1.5, paquete2: 2, paq2Sabores: 2,
   paqueteFamiliar: 1.5 
 };
 
@@ -102,7 +104,7 @@ function App() {
   const [orden, setOrden] = useState({ 
     entero: 0, chiltepin: 0, enchipotlado: 0, encebollado: 0, mitad: 0,
     crujienteEntero: 0, crujienteMitad: 0,
-    paquete15: 0, paquete2: 0, paqueteFamiliar: 0,
+    paquete15: 0, paqSaborMedio: 0, paquete2: 0, paq2Sabores: 0, paqueteFamiliar: 0,
     costillasMonto: '', extraManual: '',
     tortillaMedio: 0, tortillaKilo: 0, refresco: 0, salchichas: 0, frijoles: 0,
     domicilio: '', notasEnvio: '', metodoPago: 'efectivo', montoEfectivoMixto: '',
@@ -293,7 +295,9 @@ function App() {
     (Number(orden.encebollado) || 0) * PRECIOS.sabor +
     (Number(orden.mitad) || 0) * PRECIOS.mitad +
     (Number(orden.paquete15) || 0) * PRECIOS.paquete15Asado +
+    (Number(orden.paqSaborMedio) || 0) * PRECIOS.paquete15Sabor +
     (Number(orden.paquete2) || 0) * PRECIOS.paquete2Asados +
+    (Number(orden.paq2Sabores) || 0) * PRECIOS.paquete2Sabores +
     (Number(orden.paqueteFamiliar) || 0) * PRECIOS.paqueteFamiliar;
 
   const subtotalCrujiente = 
@@ -322,12 +326,16 @@ function App() {
     (Number(orden.mitad) || 0) * 0.5 +
     (Number(orden.crujienteMitad) || 0) * 0.5 +
     (Number(orden.paquete15) || 0) * 1.5 +
+    (Number(orden.paqSaborMedio) || 0) * 1.5 +
     (Number(orden.paquete2) || 0) * 2 +
+    (Number(orden.paq2Sabores) || 0) * 2 +
     (Number(orden.paqueteFamiliar) || 0) * 1.5;
 
   const refrescosEnPaquetes = 
     (Number(orden.paquete15) || 0) + 
+    (Number(orden.paqSaborMedio) || 0) + 
     (Number(orden.paquete2) || 0) + 
+    (Number(orden.paq2Sabores) || 0) + 
     (Number(orden.paqueteFamiliar) || 0);
 
   const refrescosOrden = (Number(orden.refresco) || 0) + refrescosEnPaquetes;
@@ -378,7 +386,7 @@ function App() {
       setOrden({ 
         entero: 0, chiltepin: 0, enchipotlado: 0, encebollado: 0, mitad: 0, 
         crujienteEntero: 0, crujienteMitad: 0,
-        paquete15: 0, paquete2: 0, paqueteFamiliar: 0,
+        paquete15: 0, paqSaborMedio: 0, paquete2: 0, paq2Sabores: 0, paqueteFamiliar: 0,
         costillasMonto: '', extraManual: '',
         tortillaMedio: 0, tortillaKilo: 0, refresco: 0, salchichas: 0, frijoles: 0, 
         domicilio: '', notasEnvio: '', metodoPago: 'efectivo', montoEfectivoMixto: '', telefono: '', nombreCliente: '' 
@@ -422,7 +430,6 @@ function App() {
       let det = v.detalles || {};
       acc.ventasTotales += v.total || 0;
       
-      // LOGICA DE INGRESOS ACTUALIZADA PARA PAGO MIXTO
       if (v.metodoPago === 'mixto') {
          acc.ingresoEfectivo += v.montoEfectivo || 0;
          acc.ingresoTransferencia += v.montoTransferencia || 0;
@@ -433,7 +440,7 @@ function App() {
 
       acc.pollos += v.pollosTotales || 0;
       
-      const refPaq = (det.refresco || 0) + (det.paquete15 || 0) + (det.paquete2 || 0) + (det.paqueteFamiliar || 0);
+      const refPaq = (det.refresco || 0) + (det.paquete15 || 0) + (det.paqSaborMedio || 0) + (det.paquete2 || 0) + (det.paq2Sabores || 0) + (det.paqueteFamiliar || 0);
       acc.refrescosVendidos += refPaq;
       
       acc.costillasVendido += Number(det.costillasMonto) || 0;
@@ -443,14 +450,13 @@ function App() {
 
       acc.crujientesReales += (det.crujienteEntero || 0) + (det.crujienteMitad || 0)*0.5;
       
-      // DESCUENTOS FANTASMAS (Para cuadrar refrescos en utilidad)
-      acc.paquetesDescuento += (det.paquete15 || 0)*20 + (det.paquete2 || 0)*20 + (det.paqueteFamiliar || 0)*15;
+      acc.paquetesDescuento += (det.paquete15 || 0)*20 + (det.paqSaborMedio || 0)*20 + (det.paquete2 || 0)*20 + (det.paq2Sabores || 0)*20 + (det.paqueteFamiliar || 0)*15;
       
       if (v.tipo === 'domicilio') {
           acc.cantidadEnvios += 1;
           if (v.metodoPago === 'efectivo') acc.costoEnvioEfectivo += (v.costoEnvio || 0);
           else if (v.metodoPago === 'transferencia') acc.costoEnvioTransferencia += (v.costoEnvio || 0);
-          else if (v.metodoPago === 'mixto') acc.costoEnvioEfectivo += (v.costoEnvio || 0); // En mixto asumimos que el envío se ampara en el total efectivo cobrado
+          else if (v.metodoPago === 'mixto') acc.costoEnvioEfectivo += (v.costoEnvio || 0);
       }
       return acc;
     }, { 
@@ -601,7 +607,6 @@ function App() {
         <div className="max-w-6xl mx-auto p-4 flex items-center justify-between">
           <h1 className="text-xl sm:text-2xl font-black tracking-tight text-orange-500 flex items-center gap-2"><Iconos.Utensils /> EL CHILPAYIN</h1>
           <div className="flex items-center gap-3">
-            {/* MÁQUINA DEL TIEMPO (Solo visible para Patrón) */}
             {esPatron && (
                <input 
                  type="date" 
@@ -630,34 +635,32 @@ function App() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <section className="lg:col-span-7 space-y-4">
               
-              {/* BLOQUE 1: POLLOS TRADICIONALES Y SABORES */}
               <div className="bg-white rounded-xl shadow-sm border p-4 space-y-3">
                 <h3 className="text-sm font-black text-orange-600 uppercase tracking-wider border-b pb-1">Pollos y Sabores</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <ProductoInput nombre="Pollo Asado" desc="$150" name="entero" value={orden.entero} onChange={handleOrdenChange} />
-                  <ProductoInput nombre="Chiltepín" desc="$150" name="chiltepin" value={orden.chiltepin} onChange={handleOrdenChange} />
-                  <ProductoInput nombre="Enchipotlado" desc="$150" name="enchipotlado" value={orden.enchipotlado} onChange={handleOrdenChange} />
-                  <ProductoInput nombre="Encebollado" desc="$150" name="encebollado" value={orden.encebollado} onChange={handleOrdenChange} />
+                  <ProductoInput nombre="Chiltepín" desc="$155" name="chiltepin" value={orden.chiltepin} onChange={handleOrdenChange} />
+                  <ProductoInput nombre="Enchipotlado" desc="$155" name="enchipotlado" value={orden.enchipotlado} onChange={handleOrdenChange} />
+                  <ProductoInput nombre="Encebollado" desc="$155" name="encebollado" value={orden.encebollado} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Crujiente Entero" desc="$150" name="crujienteEntero" value={orden.crujienteEntero} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Mitad Asado" desc="$80" name="mitad" value={orden.mitad} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Crujiente Mitad" desc="$80" name="crujienteMitad" value={orden.crujienteMitad} onChange={handleOrdenChange} />
                 </div>
               </div>
 
-              {/* BLOQUE 2: PAQUETES ESPECIALES */}
               <div className="bg-white rounded-xl shadow-sm border p-4 space-y-3 border-l-4 border-l-amber-500">
                 <h3 className="text-sm font-black text-amber-600 uppercase tracking-wider border-b pb-1">Paquetes Especiales</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <ProductoInput nombre="Paquete Asado (1.5)" desc="$250" name="paquete15" value={orden.paquete15} onChange={handleOrdenChange} />
+                  <ProductoInput nombre="Paq. Sabor + 1/2 Asado" desc="$255" name="paqSaborMedio" value={orden.paqSaborMedio} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Paq. 2 Pollos Asados" desc="$320" name="paquete2" value={orden.paquete2} onChange={handleOrdenChange} />
+                  <ProductoInput nombre="Paq. 2 P. (1 Asado + 1 Sabor)" desc="$325" name="paq2Sabores" value={orden.paq2Sabores} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Paquete Familiar" desc="$295" name="paqueteFamiliar" value={orden.paqueteFamiliar} onChange={handleOrdenChange} />
                 </div>
               </div>
 
-              {/* BLOQUE 3: COSTILLAS ASADAS */}
               <MontoInput nombre="Costillas Asadas" desc="Ingresa monto cobrado" name="costillasMonto" value={orden.costillasMonto} onChange={handleOrdenChange} />
 
-              {/* BLOQUE 4: COMPLEMENTOS Y BEBIDAS */}
               <div className="bg-white rounded-xl shadow-sm border p-4 space-y-3">
                 <h3 className="text-sm font-black text-gray-700 uppercase tracking-wider border-b pb-1">Complementos y Bebidas</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -667,7 +670,6 @@ function App() {
                   <ProductoInput nombre="Salchichas" desc="$20" name="salchichas" value={orden.salchichas} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Frijoles" desc="$20" name="frijoles" value={orden.frijoles} onChange={handleOrdenChange} />
                 </div>
-                {/* EXTRAS MANUAL */}
                 <div className="pt-2">
                    <MontoInput nombre="Extras (Manual)" desc="Cobra extras en dinero" name="extraManual" value={orden.extraManual} onChange={handleOrdenChange} />
                 </div>
@@ -675,7 +677,6 @@ function App() {
 
             </section>
 
-            {/* COLUMNA DERECHA: RESUMEN Y ENVÍO */}
             <section className="lg:col-span-5 space-y-4">
               {vista === 'domicilio' && (
                 <div className="bg-gray-900 text-white p-4 rounded-xl shadow-inner space-y-3">
@@ -728,7 +729,6 @@ function App() {
                 </div>
               )}
 
-              {/* COBRO FINAL */}
               <div className="bg-white rounded-xl shadow-lg border p-5 space-y-4">
                 <h3 className="text-base font-black text-gray-800 border-b pb-2 flex justify-between items-center">
                   <span>Resumen de Cobro</span>
@@ -758,7 +758,6 @@ function App() {
                     </button>
                   </div>
                   
-                  {/* INPUT PAGO MIXTO */}
                   {orden.metodoPago === 'mixto' && (
                     <div className="mt-3 bg-blue-50 p-3 rounded-lg border border-blue-200">
                        <label className="block text-xs font-black text-blue-800 uppercase mb-1">Monto recibido en Efectivo ($)</label>
@@ -833,7 +832,9 @@ function App() {
                               {det.mitad > 0 && `${det.mitad} Asad(Mit) `}
                               {det.crujienteMitad > 0 && `${det.crujienteMitad} Cruj(Mit) `}
                               {det.paquete15 > 0 && `${det.paquete15} AsadPq(1.5) `}
+                              {det.paqSaborMedio > 0 && `${det.paqSaborMedio} Pq(Sabor+Med) `}
                               {det.paquete2 > 0 && `${det.paquete2} AsadPq(2) `}
+                              {det.paq2Sabores > 0 && `${det.paq2Sabores} Pq(Asad+Sabor) `}
                               {det.paqueteFamiliar > 0 && `${det.paqueteFamiliar} Paq.Familiar `}
                               {Number(det.costillasMonto) > 0 && `Costillas($${det.costillasMonto}) `}
                               {det.tortillaMedio > 0 && `${det.tortillaMedio} Tort(½) `}
