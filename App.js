@@ -33,15 +33,13 @@ const db = firebase.firestore();
 
 // 4. Precios y equivalencias ACTUALIZADOS
 const PRECIOS = { 
-  polloEntero: 155, // Asado, Chiltepín, Crujiente, Enchipotlado unificados a $155
-  mitad: 80,        // Mitades a $80
-  paquete15Asado: 250,      
-  paquete15Sabor: 255, 
-  paquete2Asados: 320,      
-  paquete2Sabores: 325, 
-  paqueteFamiliar: 295, 
-  tortillaMedio: 13, // ACTUALIZADO A $13
-  tortillaKilo: 25,  // ACTUALIZADO A $25
+  polloEntero: 155,   // Asado, Chiltepín, Crujiente, Enchipotlado a $155
+  mitad: 80,          // Mitades a $80
+  paquete15: 255,     // Único paquete de 1.5 pollos a $255
+  paquete2: 325,      // Único paquete de 2 pollos a $325
+  paqueteFamiliar: 295,
+  tortillaMedio: 13,
+  tortillaKilo: 25,
   refresco: 30,
   salchichas: 20,
   frijoles: 20 
@@ -50,7 +48,7 @@ const PRECIOS = {
 const EQUIVALENCIA_POLLOS = { 
   polloEntero: 1,
   mitad: 0.5, crujienteMitad: 0.5,
-  paquete15: 1.5, paqSaborMedio: 1.5, paquete2: 2, paq2Sabores: 2,
+  paquete15: 1.5, paquete2: 2,
   paqueteFamiliar: 1.5 
 };
 
@@ -64,26 +62,26 @@ const getLocalYYYYMMDD = () => {
 
 // 5. Componentes de diseño
 const ProductoInput = ({ nombre, desc, name, value, onChange }) => (
-  <div className="flex justify-between items-center bg-white border border-gray-200 p-2 rounded shadow-sm">
-    <div>
-      <span className="block font-bold text-gray-700 text-sm">{nombre}</span>
+  <div className="flex justify-between items-center gap-3 bg-white border border-gray-200 p-2.5 rounded-lg shadow-sm min-w-0">
+    <div className="min-w-0 flex-1">
+      <span className="block font-bold text-gray-700 text-sm leading-snug break-words">{nombre}</span>
       <span className="block text-xs text-orange-500 font-bold">{desc}</span>
     </div>
-    <div className="flex items-center gap-2">
-      <button type="button" onClick={() => onChange({ target: { name, value: Math.max(0, (Number(value) || 0) - 1) } })} className="bg-red-500 text-white w-8 h-8 rounded font-black">-</button>
-      <input type="number" name={name} value={value === 0 || value === '' ? '' : value} onChange={onChange} min="0" className="w-12 text-center border rounded font-bold bg-gray-50 outline-none" placeholder="0" />
-      <button type="button" onClick={() => onChange({ target: { name, value: (Number(value) || 0) + 1 } })} className="bg-green-500 text-white w-8 h-8 rounded font-black">+</button>
+    <div className="flex items-center gap-1.5 shrink-0">
+      <button type="button" onClick={() => onChange({ target: { name, value: Math.max(0, (Number(value) || 0) - 1) } })} className="bg-red-500 hover:bg-red-600 text-white w-8 h-8 rounded font-black shrink-0">-</button>
+      <input type="number" name={name} value={value === 0 || value === '' ? '' : value} onChange={onChange} min="0" className="w-11 text-center border rounded font-bold bg-gray-50 outline-none py-1" placeholder="0" />
+      <button type="button" onClick={() => onChange({ target: { name, value: (Number(value) || 0) + 1 } })} className="bg-green-500 hover:bg-green-600 text-white w-8 h-8 rounded font-black shrink-0">+</button>
     </div>
   </div>
 );
 
 const MontoInput = ({ nombre, desc, name, value, onChange }) => (
-  <div className="flex justify-between items-center bg-orange-50 border border-orange-200 p-2 rounded shadow-sm">
-    <div>
+  <div className="flex justify-between items-center gap-3 bg-orange-50 border border-orange-200 p-2.5 rounded-lg shadow-sm min-w-0">
+    <div className="min-w-0 flex-1">
       <span className="block font-black text-orange-800 text-sm">{nombre}</span>
       <span className="block text-xs text-orange-600 font-bold">{desc}</span>
     </div>
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-1 shrink-0">
       <span className="font-bold text-gray-600">$</span>
       <input type="number" name={name} value={value} onChange={onChange} min="0" step="0.5" className="w-20 text-center border rounded-lg font-black text-lg bg-white outline-none focus:ring-2 focus:ring-orange-500 p-1" placeholder="0.00" />
     </div>
@@ -107,7 +105,7 @@ function App() {
 
   const [orden, setOrden] = useState({ 
     polloEntero: 0, mitad: 0, crujienteMitad: 0,
-    paquete15: 0, paqSaborMedio: 0, paquete2: 0, paq2Sabores: 0, paqueteFamiliar: 0,
+    paquete15: 0, paquete2: 0, paqueteFamiliar: 0,
     costillasMonto: '', extraManual: '',
     tortillaMedio: 0, tortillaKilo: 0, refresco: 0, salchichas: 0, frijoles: 0,
     domicilio: '', notasEnvio: '', metodoPago: 'efectivo', montoEfectivoMixto: '',
@@ -292,10 +290,8 @@ function App() {
     (Number(orden.polloEntero) || 0) * PRECIOS.polloEntero +
     (Number(orden.mitad) || 0) * PRECIOS.mitad +
     (Number(orden.crujienteMitad) || 0) * PRECIOS.mitad +
-    (Number(orden.paquete15) || 0) * PRECIOS.paquete15Asado +
-    (Number(orden.paqSaborMedio) || 0) * PRECIOS.paquete15Sabor +
-    (Number(orden.paquete2) || 0) * PRECIOS.paquete2Asados +
-    (Number(orden.paq2Sabores) || 0) * PRECIOS.paquete2Sabores +
+    (Number(orden.paquete15) || 0) * PRECIOS.paquete15 +
+    (Number(orden.paquete2) || 0) * PRECIOS.paquete2 +
     (Number(orden.paqueteFamiliar) || 0) * PRECIOS.paqueteFamiliar;
 
   const subtotalCostillas = Number(orden.costillasMonto) || 0;
@@ -316,16 +312,12 @@ function App() {
     (Number(orden.mitad) || 0) * 0.5 +
     (Number(orden.crujienteMitad) || 0) * 0.5 +
     (Number(orden.paquete15) || 0) * 1.5 +
-    (Number(orden.paqSaborMedio) || 0) * 1.5 +
     (Number(orden.paquete2) || 0) * 2 +
-    (Number(orden.paq2Sabores) || 0) * 2 +
     (Number(orden.paqueteFamiliar) || 0) * 1.5;
 
   const refrescosEnPaquetes = 
     (Number(orden.paquete15) || 0) + 
-    (Number(orden.paqSaborMedio) || 0) + 
     (Number(orden.paquete2) || 0) + 
-    (Number(orden.paq2Sabores) || 0) + 
     (Number(orden.paqueteFamiliar) || 0);
 
   const refrescosOrden = (Number(orden.refresco) || 0) + refrescosEnPaquetes;
@@ -375,7 +367,7 @@ function App() {
 
       setOrden({ 
         polloEntero: 0, mitad: 0, crujienteMitad: 0,
-        paquete15: 0, paqSaborMedio: 0, paquete2: 0, paq2Sabores: 0, paqueteFamiliar: 0,
+        paquete15: 0, paquete2: 0, paqueteFamiliar: 0,
         costillasMonto: '', extraManual: '',
         tortillaMedio: 0, tortillaKilo: 0, refresco: 0, salchichas: 0, frijoles: 0, 
         domicilio: '', notasEnvio: '', metodoPago: 'efectivo', montoEfectivoMixto: '', telefono: '', nombreCliente: '' 
@@ -620,25 +612,24 @@ function App() {
       <main className="max-w-6xl mx-auto mt-6 px-2 sm:px-4">
         {(vista === 'local' || vista === 'domicilio') && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <section className="lg:col-span-7 space-y-4">
+            <section className="lg:col-span-7 space-y-4 min-w-0">
               
               {/* BLOQUE 1: POLLOS ENTEROS UNIFICADOS Y MITADES */}
               <div className="bg-white rounded-xl shadow-sm border p-4 space-y-3">
                 <h3 className="text-sm font-black text-orange-600 uppercase tracking-wider border-b pb-1">Pollos y Sabores</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <ProductoInput nombre="Pollo Entero (Asado/Chiltepín/Crujiente/Enchipotlado)" desc="$155" name="polloEntero" value={orden.polloEntero} onChange={handleOrdenChange} />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <ProductoInput nombre="Pollo Entero (Asado / Chiltepín / Crujiente / Enchipotlado)" desc="$155" name="polloEntero" value={orden.polloEntero} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Mitad Asado" desc="$80" name="mitad" value={orden.mitad} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Crujiente Mitad" desc="$80" name="crujienteMitad" value={orden.crujienteMitad} onChange={handleOrdenChange} />
                 </div>
               </div>
 
+              {/* BLOQUE 2: PAQUETES ESPECIALES */}
               <div className="bg-white rounded-xl shadow-sm border p-4 space-y-3 border-l-4 border-l-amber-500">
                 <h3 className="text-sm font-black text-amber-600 uppercase tracking-wider border-b pb-1">Paquetes Especiales</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <ProductoInput nombre="Paquete Asado (1.5)" desc="$250" name="paquete15" value={orden.paquete15} onChange={handleOrdenChange} />
-                  <ProductoInput nombre="Paq. Sabor + 1/2 Asado" desc="$255" name="paqSaborMedio" value={orden.paqSaborMedio} onChange={handleOrdenChange} />
-                  <ProductoInput nombre="Paq. 2 Pollos Asados" desc="$320" name="paquete2" value={orden.paquete2} onChange={handleOrdenChange} />
-                  <ProductoInput nombre="Paq. 2 P. (1 Asado + 1 Sabor)" desc="$325" name="paq2Sabores" value={orden.paq2Sabores} onChange={handleOrdenChange} />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <ProductoInput nombre="Paquete 1.5 Pollos" desc="$255" name="paquete15" value={orden.paquete15} onChange={handleOrdenChange} />
+                  <ProductoInput nombre="Paquete 2 Pollos" desc="$325" name="paquete2" value={orden.paquete2} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Paquete Familiar" desc="$295" name="paqueteFamiliar" value={orden.paqueteFamiliar} onChange={handleOrdenChange} />
                 </div>
               </div>
@@ -647,7 +638,7 @@ function App() {
 
               <div className="bg-white rounded-xl shadow-sm border p-4 space-y-3">
                 <h3 className="text-sm font-black text-gray-700 uppercase tracking-wider border-b pb-1">Complementos y Bebidas</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <ProductoInput nombre="Tortilla 1/2 Kg" desc="$13" name="tortillaMedio" value={orden.tortillaMedio} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Tortilla 1 Kg" desc="$25" name="tortillaKilo" value={orden.tortillaKilo} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Refresco 1.5L" desc="$30" name="refresco" value={orden.refresco} onChange={handleOrdenChange} />
@@ -661,7 +652,7 @@ function App() {
 
             </section>
 
-            <section className="lg:col-span-5 space-y-4">
+            <section className="lg:col-span-5 space-y-4 min-w-0">
               {vista === 'domicilio' && (
                 <div className="bg-gray-900 text-white p-4 rounded-xl shadow-inner space-y-3">
                   <h3 className="text-xs font-black text-orange-500 uppercase tracking-widest border-b border-gray-800 pb-1 flex items-center gap-2">
@@ -811,9 +802,9 @@ function App() {
                               {enterosHistoricos > 0 && `${enterosHistoricos} Pollo(s) Entero(s) `}
                               {det.mitad > 0 && `${det.mitad} Asad(Mit) `}
                               {det.crujienteMitad > 0 && `${det.crujienteMitad} Cruj(Mit) `}
-                              {det.paquete15 > 0 && `${det.paquete15} AsadPq(1.5) `}
+                              {det.paquete15 > 0 && `${det.paquete15} Paq(1.5) `}
                               {det.paqSaborMedio > 0 && `${det.paqSaborMedio} Pq(Sabor+Med) `}
-                              {det.paquete2 > 0 && `${det.paquete2} AsadPq(2) `}
+                              {det.paquete2 > 0 && `${det.paquete2} Paq(2) `}
                               {det.paq2Sabores > 0 && `${det.paq2Sabores} Pq(Asad+Sabor) `}
                               {det.paqueteFamiliar > 0 && `${det.paqueteFamiliar} Paq.Familiar `}
                               {Number(det.costillasMonto) > 0 && `Costillas($${det.costillasMonto}) `}
