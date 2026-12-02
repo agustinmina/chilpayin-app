@@ -21,30 +21,34 @@ const firebaseConfig = {
   appId: "1:187448881352:web:daebc92bff53fd0e5535fd"
 };
 
+// Inicialización con MODO OFFLINE ACTIVADO (Anticaídas de Internet)
 if (!firebase.apps.length) {
   firebase.initializeApp(firebaseConfig);
+  firebase.firestore().enablePersistence()
+    .catch((err) => {
+      console.warn("Modo offline en espera o pestaña duplicada:", err.code);
+    });
 }
 const db = firebase.firestore();
 
 // 4. Precios y equivalencias ACTUALIZADOS
 const PRECIOS = { 
-  asado: 150,
-  sabor: 155, // Chiltepín, Enchipotlado, Encebollado, Crujiente AHORA EN $155
-  mitad: 80,  // Mitades en $80
+  polloEntero: 155, // Asado, Chiltepín, Crujiente, Enchipotlado unificados a $155
+  mitad: 80,        // Mitades a $80
   paquete15Asado: 250,      
-  paquete15Sabor: 255, // RESTAURADO: Paq. Sabor + 1/2 Asado
+  paquete15Sabor: 255, 
   paquete2Asados: 320,      
-  paquete2Sabores: 325, // RESTAURADO: Paq. 1 Asado + 1 Sabor
+  paquete2Sabores: 325, 
   paqueteFamiliar: 295, 
-  tortillaMedio: 12,
-  tortillaKilo: 24,
+  tortillaMedio: 13, // ACTUALIZADO A $13
+  tortillaKilo: 25,  // ACTUALIZADO A $25
   refresco: 30,
   salchichas: 20,
   frijoles: 20 
 };
 
 const EQUIVALENCIA_POLLOS = { 
-  entero: 1, chiltepin: 1, enchipotlado: 1, encebollado: 1, crujienteEntero: 1,
+  polloEntero: 1,
   mitad: 0.5, crujienteMitad: 0.5,
   paquete15: 1.5, paqSaborMedio: 1.5, paquete2: 2, paq2Sabores: 2,
   paqueteFamiliar: 1.5 
@@ -91,10 +95,10 @@ function App() {
   const [vista, setVista] = useState('local');
   const [esPatron, setEsPatron] = useState(false);
 
-  // MÁQUINA DEL TIEMPO (Selector de Fecha)
+  // MÁQUINA DEL TIEMPO
   const [fechaOperacion, setFechaOperacion] = useState(getLocalYYYYMMDD());
   const [yyyy, mm, dd] = fechaOperacion.split('-');
-  const diaSeleccionado = `${dd}/${mm}/${yyyy}`; // DD/MM/YYYY
+  const diaSeleccionado = `${dd}/${mm}/${yyyy}`; 
 
   const [modalAlerta, setModalAlerta] = useState({ visible: false, mensaje: '' });
   const [modalConfirmacion, setModalConfirmacion] = useState({ visible: false, mensaje: '', action: null });
@@ -102,8 +106,7 @@ function App() {
   const [inputPin, setInputPin] = useState('');
 
   const [orden, setOrden] = useState({ 
-    entero: 0, chiltepin: 0, enchipotlado: 0, encebollado: 0, mitad: 0,
-    crujienteEntero: 0, crujienteMitad: 0,
+    polloEntero: 0, mitad: 0, crujienteMitad: 0,
     paquete15: 0, paqSaborMedio: 0, paquete2: 0, paq2Sabores: 0, paqueteFamiliar: 0,
     costillasMonto: '', extraManual: '',
     tortillaMedio: 0, tortillaKilo: 0, refresco: 0, salchichas: 0, frijoles: 0,
@@ -135,7 +138,6 @@ function App() {
   const [stockPollos, setStockPollos] = useState(0);
   const [stockRefrescos, setStockRefrescos] = useState(0);
 
-  // Efectos Globales
   useEffect(() => {
     const unsubVentas = db.collection('ventas').onSnapshot(snap => {
       setVentas(snap.docs.map(d => ({ dbId: d.id, ...d.data() })).sort((a, b) => b.id - a.id));
@@ -158,7 +160,6 @@ function App() {
     return () => { unsubVentas(); unsubGastos(); unsubClientes(); unsubStock(); unsubCostos(); unsubHistorialTortillas(); };
   }, []);
 
-  // Efectos que dependen del DÍA SELECCIONADO (Máquina del Tiempo)
   useEffect(() => {
     const docId = diaSeleccionado.replace(/\//g, '-');
     const unsubTortilla = db.collection('inventario_tortilla').doc(docId).onSnapshot(doc => {
@@ -170,7 +171,6 @@ function App() {
     return () => { unsubTortilla(); unsubEntradas(); };
   }, [diaSeleccionado]);
 
-  // Filtramos datos usando el Día Seleccionado
   const ventasHoy = ventas.filter(v => v.fechaDia === diaSeleccionado);
   const gastosHoy = gastos.filter(g => g.fechaDia === diaSeleccionado);
 
@@ -289,20 +289,14 @@ function App() {
 
   // CÁLCULOS MATEMÁTICOS DE LA ORDEN
   const subtotalPollo = 
-    (Number(orden.entero) || 0) * PRECIOS.asado +
-    (Number(orden.chiltepin) || 0) * PRECIOS.sabor +
-    (Number(orden.enchipotlado) || 0) * PRECIOS.sabor +
-    (Number(orden.encebollado) || 0) * PRECIOS.sabor +
+    (Number(orden.polloEntero) || 0) * PRECIOS.polloEntero +
     (Number(orden.mitad) || 0) * PRECIOS.mitad +
+    (Number(orden.crujienteMitad) || 0) * PRECIOS.mitad +
     (Number(orden.paquete15) || 0) * PRECIOS.paquete15Asado +
     (Number(orden.paqSaborMedio) || 0) * PRECIOS.paquete15Sabor +
     (Number(orden.paquete2) || 0) * PRECIOS.paquete2Asados +
     (Number(orden.paq2Sabores) || 0) * PRECIOS.paquete2Sabores +
     (Number(orden.paqueteFamiliar) || 0) * PRECIOS.paqueteFamiliar;
-
-  const subtotalCrujiente = 
-    (Number(orden.crujienteEntero) || 0) * PRECIOS.sabor +
-    (Number(orden.crujienteMitad) || 0) * PRECIOS.mitad;
 
   const subtotalCostillas = Number(orden.costillasMonto) || 0;
   const extraManualMonto = Number(orden.extraManual) || 0;
@@ -315,14 +309,10 @@ function App() {
     (Number(orden.frijoles) || 0) * PRECIOS.frijoles;
 
   const costoEnvio = Number(orden.domicilio) || 0;
-  const totalOrden = subtotalPollo + subtotalCrujiente + subtotalCostillas + subtotalComplementos + extraManualMonto + costoEnvio;
+  const totalOrden = subtotalPollo + subtotalCostillas + subtotalComplementos + extraManualMonto + costoEnvio;
 
   const pollosOrden = 
-    (Number(orden.entero) || 0) * 1 +
-    (Number(orden.chiltepin) || 0) * 1 +
-    (Number(orden.enchipotlado) || 0) * 1 +
-    (Number(orden.encebollado) || 0) * 1 +
-    (Number(orden.crujienteEntero) || 0) * 1 +
+    (Number(orden.polloEntero) || 0) * 1 +
     (Number(orden.mitad) || 0) * 0.5 +
     (Number(orden.crujienteMitad) || 0) * 0.5 +
     (Number(orden.paquete15) || 0) * 1.5 +
@@ -364,7 +354,7 @@ function App() {
       id: Date.now(), tipo, fechaDia: diaSeleccionado, 
       hora: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
       detalles: { ...orden, extraManual: extraManualMonto, costillasMonto: subtotalCostillas }, 
-      subtotalPollo, subtotalCrujiente, subtotalCostillas, subtotalComplementos, extraManual: extraManualMonto, costoEnvio,
+      subtotalPollo, subtotalCostillas, subtotalComplementos, extraManual: extraManualMonto, costoEnvio,
       total: totalOrden, pollosTotales: pollosOrden, refrescosTotales: refrescosOrden, 
       metodoPago: orden.metodoPago, montoEfectivo: efectivoFinal, montoTransferencia: transferenciaFinal,
       telefono: orden.telefono || '', nombreCliente: orden.nombreCliente || '', notasEnvio: orden.notasEnvio || ''
@@ -384,8 +374,7 @@ function App() {
       }
 
       setOrden({ 
-        entero: 0, chiltepin: 0, enchipotlado: 0, encebollado: 0, mitad: 0, 
-        crujienteEntero: 0, crujienteMitad: 0,
+        polloEntero: 0, mitad: 0, crujienteMitad: 0,
         paquete15: 0, paqSaborMedio: 0, paquete2: 0, paq2Sabores: 0, paqueteFamiliar: 0,
         costillasMonto: '', extraManual: '',
         tortillaMedio: 0, tortillaKilo: 0, refresco: 0, salchichas: 0, frijoles: 0, 
@@ -447,8 +436,6 @@ function App() {
       acc.salchichasVendidas += (det.salchichas || 0) + ((det.paqueteFamiliar || 0) * 2);
       acc.frijolesVendidos += (det.frijoles || 0) + (det.paqueteFamiliar || 0);
       acc.extrasManualesTotales += Number(det.extraManual) || 0;
-
-      acc.crujientesReales += (det.crujienteEntero || 0) + (det.crujienteMitad || 0)*0.5;
       
       acc.paquetesDescuento += (det.paquete15 || 0)*20 + (det.paqSaborMedio || 0)*20 + (det.paquete2 || 0)*20 + (det.paq2Sabores || 0)*20 + (det.paqueteFamiliar || 0)*15;
       
@@ -539,7 +526,7 @@ function App() {
     tablaHTML += `</tbody></table></body></html>`;
     const blob = new Blob([tablaHTML], { type: 'application/vnd.ms-excel;charset=utf-8' });
     const link = document.createElement("a"); link.href = URL.createObjectURL(blob);
-    link.setAttribute("download", `Reporte_Chilpayin_${hoyStr.replace(/\//g, '-')}.xls`);
+    link.setAttribute("download", `Reporte_Chilpayin_${diaSeleccionado.replace(/\//g, '-')}.xls`);
     document.body.appendChild(link); link.click(); document.body.removeChild(link);
   };
 
@@ -635,14 +622,11 @@ function App() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <section className="lg:col-span-7 space-y-4">
               
+              {/* BLOQUE 1: POLLOS ENTEROS UNIFICADOS Y MITADES */}
               <div className="bg-white rounded-xl shadow-sm border p-4 space-y-3">
                 <h3 className="text-sm font-black text-orange-600 uppercase tracking-wider border-b pb-1">Pollos y Sabores</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <ProductoInput nombre="Pollo Asado" desc="$150" name="entero" value={orden.entero} onChange={handleOrdenChange} />
-                  <ProductoInput nombre="Chiltepín" desc="$155" name="chiltepin" value={orden.chiltepin} onChange={handleOrdenChange} />
-                  <ProductoInput nombre="Enchipotlado" desc="$155" name="enchipotlado" value={orden.enchipotlado} onChange={handleOrdenChange} />
-                  <ProductoInput nombre="Encebollado" desc="$155" name="encebollado" value={orden.encebollado} onChange={handleOrdenChange} />
-                  <ProductoInput nombre="Crujiente Entero" desc="$150" name="crujienteEntero" value={orden.crujienteEntero} onChange={handleOrdenChange} />
+                  <ProductoInput nombre="Pollo Entero (Asado/Chiltepín/Crujiente/Enchipotlado)" desc="$155" name="polloEntero" value={orden.polloEntero} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Mitad Asado" desc="$80" name="mitad" value={orden.mitad} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Crujiente Mitad" desc="$80" name="crujienteMitad" value={orden.crujienteMitad} onChange={handleOrdenChange} />
                 </div>
@@ -664,8 +648,8 @@ function App() {
               <div className="bg-white rounded-xl shadow-sm border p-4 space-y-3">
                 <h3 className="text-sm font-black text-gray-700 uppercase tracking-wider border-b pb-1">Complementos y Bebidas</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <ProductoInput nombre="Tortilla 1/2 Kg" desc="$12" name="tortillaMedio" value={orden.tortillaMedio} onChange={handleOrdenChange} />
-                  <ProductoInput nombre="Tortilla 1 Kg" desc="$24" name="tortillaKilo" value={orden.tortillaKilo} onChange={handleOrdenChange} />
+                  <ProductoInput nombre="Tortilla 1/2 Kg" desc="$13" name="tortillaMedio" value={orden.tortillaMedio} onChange={handleOrdenChange} />
+                  <ProductoInput nombre="Tortilla 1 Kg" desc="$25" name="tortillaKilo" value={orden.tortillaKilo} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Refresco 1.5L" desc="$30" name="refresco" value={orden.refresco} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Salchichas" desc="$20" name="salchichas" value={orden.salchichas} onChange={handleOrdenChange} />
                   <ProductoInput nombre="Frijoles" desc="$20" name="frijoles" value={orden.frijoles} onChange={handleOrdenChange} />
@@ -736,8 +720,7 @@ function App() {
                 </h3>
 
                 <div className="space-y-1 text-sm text-gray-600 border-b pb-3">
-                  <div className="flex justify-between"><span>Pollos:</span><span className="font-bold">${subtotalPollo.toFixed(2)}</span></div>
-                  <div className="flex justify-between"><span>Crujiente:</span><span className="font-bold">${subtotalCrujiente.toFixed(2)}</span></div>
+                  <div className="flex justify-between"><span>Pollos / Paquetes:</span><span className="font-bold">${subtotalPollo.toFixed(2)}</span></div>
                   {subtotalCostillas > 0 && <div className="flex justify-between text-orange-800 font-bold"><span>Costillas:</span><span>+${subtotalCostillas.toFixed(2)}</span></div>}
                   <div className="flex justify-between"><span>Complementos:</span><span className="font-bold">${subtotalComplementos.toFixed(2)}</span></div>
                   {extraManualMonto > 0 && <div className="flex justify-between text-orange-600 font-bold"><span>Extras (Manual):</span><span>+${extraManualMonto.toFixed(2)}</span></div>}
@@ -806,6 +789,7 @@ function App() {
                     <ul className="divide-y divide-gray-100">
                       {ventasHoy.map((v) => {
                         let det = v.detalles || {};
+                        const enterosHistoricos = (det.polloEntero || 0) + (det.entero || 0) + (det.chiltepin || 0) + (det.enchipotlado || 0) + (det.encebollado || 0) + (det.crujienteEntero || 0);
                         return (
                         <li key={v.dbId || v.id} className="p-3 hover:bg-gray-50 flex justify-between items-start">
                           <div className="flex-1">
@@ -824,11 +808,7 @@ function App() {
                               <p className="text-xs font-black text-gray-800 uppercase">👤 {v.nombreCliente} <span className="text-gray-400 font-normal">({v.telefono})</span></p>
                             )}
                             <p className="text-xs text-gray-600 font-medium leading-relaxed mt-1">
-                              {det.entero > 0 && `${det.entero} Asad(Ent) `}
-                              {det.chiltepin > 0 && `${det.chiltepin} Chiltepin `}
-                              {det.enchipotlado > 0 && `${det.enchipotlado} Enchipotlado `}
-                              {det.encebollado > 0 && `${det.encebollado} Encebollado `}
-                              {det.crujienteEntero > 0 && `${det.crujienteEntero} Cruj(Ent) `}
+                              {enterosHistoricos > 0 && `${enterosHistoricos} Pollo(s) Entero(s) `}
                               {det.mitad > 0 && `${det.mitad} Asad(Mit) `}
                               {det.crujienteMitad > 0 && `${det.crujienteMitad} Cruj(Mit) `}
                               {det.paquete15 > 0 && `${det.paquete15} AsadPq(1.5) `}
